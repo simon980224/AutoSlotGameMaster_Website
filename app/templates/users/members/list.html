@@ -1,0 +1,220 @@
+{% extends "base.html" %}
+{% from "users/partials/list.html" import search_toolbar, pager, password_fields %}
+{% block title %}會員管理｜自動老虎機管理網站{% endblock %}
+
+{% block content %}
+{# FE-08 / FE-09 / FE-12 / FE-13 #}
+{{ search_toolbar('create-user-modal') }}
+
+<div class="card shadow-sm">
+  <div class="card-header bg-white">
+    <h1 class="h6 mb-0"><i class="fa-solid fa-user text-primary me-2"></i>會員列表</h1>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th scope="col">帳號</th>
+          <th scope="col">名稱</th>
+          <th scope="col">狀態</th>
+          <th scope="col">所屬管理員</th>
+          <th scope="col">建立時間</th>
+          <th scope="col" class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="user-rows"></tbody>
+    </table>
+  </div>
+  {{ pager() }}
+</div>
+
+<div class="modal fade" id="create-user-modal" tabindex="-1" aria-labelledby="create-user-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="create-user-form">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="create-user-title">
+          <i class="fa-solid fa-user-plus text-primary me-2"></i>新增會員
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label required" for="create-username">帳號</label>
+          <input type="text" class="form-control" id="create-username" maxlength="100" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label required" for="create-name">名稱</label>
+          <input type="text" class="form-control" id="create-name" maxlength="100" required>
+        </div>
+        {{ password_fields('create-password', 'create-confirm-password') }}
+        <div class="mb-1" id="create-manager-field" hidden>
+          <label class="form-label" for="create-manager-id">所屬管理員</label>
+          <div class="input-group input-group-sm mb-2">
+            <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+            <input type="text" class="form-control" id="create-manager-search" placeholder="輸入關鍵字篩選">
+          </div>
+          <select class="form-select" id="create-manager-id"></select>
+          <div class="form-text" id="create-manager-hint"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary" id="create-submit">建立</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // actor = 目前登入者；managerNames 用來把 manager_id 換成中文名稱
+  const state = { actor: null, managerNames: {} };
+  let listView = null;
+  let managerPicker = null;
+
+  function managerLabel(managerId) {
+    if (!managerId) return '—';
+    return state.managerNames[managerId] || managerId;
+  }
+
+  function buildRow(user) {
+    // 回傳一列 <tr>；欄位順序必須跟上方 thead 一致
+    const row = document.createElement('tr');
+    ListView.textCell(row, user.username);
+    ListView.textCell(row, user.name);
+    ListView.nodeCell(row, Layout.statusBadge(user.status));
+    ListView.textCell(row, managerLabel(user.manager_id));
+    ListView.textCell(row, Layout.formatDateTime(user.created_at));
+
+    const actions = [
+      ListView.iconLink('fa-solid fa-eye', '查看詳情', '/users/detail?id=' + encodeURIComponent(user.id)),
+      ListView.iconButton(
+        user.status ? 'fa-solid fa-user-slash' : 'fa-solid fa-user-check',
+        user.status ? '停用帳號' : '啟用帳號',
+        () => toggleStatus(user)),
+    ];
+    if (Layout.roleCode(state.actor.role) === 'SUPER_ADMIN') {
+      actions.push(ListView.iconButton('fa-solid fa-trash', '刪除會員',
+        () => removeUser(user), 'btn-outline-danger'));
+    }
+    ListView.actionCell(row, actions);
+
+    return row;
+  }
+
+  async function toggleStatus(user) {
+    const confirmed = await Layout.confirmAction({
+      title: user.status ? '停用會員' : '啟用會員',
+      message: `確定要${user.status ? '停用' : '啟用'}「${user.name}」（${user.username}）嗎？`,
+      detail: user.status ? '停用後該帳號將無法登入。' : '啟用後該帳號可以重新登入。',
+      confirmText: user.status ? '停用' : '啟用',
+      variant: user.status ? 'btn-warning' : 'btn-success',
+    });
+    if (!confirmed) return;
+
+    try {
+      await Api.post('/api/users/status', { id: user.id, status: !user.status });
+      Layout.showToast('已更新會員狀態', false);
+      listView.load();
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    }
+  }
+
+  async function removeUser(user) {
+    const confirmed = await Layout.confirmAction({
+      title: '刪除會員',
+      message: `確定要刪除「${user.name}」（${user.username}）嗎？`,
+      detail: '此操作無法復原，資料將永久移除。',
+      confirmText: '刪除',
+      variant: 'btn-danger',
+    });
+    if (!confirmed) return;
+
+    try {
+      await Api.post('/api/users/delete', { id: user.id });
+      Layout.showToast('已刪除會員', false);
+      listView.load();
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    }
+  }
+
+  async function loadManagerOptions() {
+    // ADMIN 建立的會員一律掛在自己底下，不需要也不允許選擇管理員
+    if (Layout.roleCode(state.actor.role) !== 'SUPER_ADMIN') {
+      state.managerNames[state.actor.id] = state.actor.name;
+      return;
+    }
+
+    managerPicker = ManagerPicker.create({
+      selectId: 'create-manager-id',
+      searchId: 'create-manager-search',
+      hintId: 'create-manager-hint',
+    });
+    await managerPicker.load();
+
+    // 列表的「所屬管理員」欄位也靠這份名單換名稱
+    const data = await Api.get('/api/admins', { page: 1, page_size: 100 });
+    for (const admin of data.items) {
+      state.managerNames[admin.id] = admin.name;
+    }
+    document.getElementById('create-manager-field').hidden = false;
+  }
+
+  document.getElementById('create-confirm-password').addEventListener('input', (event) => {
+    event.target.classList.remove('is-invalid');
+  });
+
+  document.getElementById('create-user-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const password = document.getElementById('create-password').value;
+    const confirmInput = document.getElementById('create-confirm-password');
+    if (password !== confirmInput.value) {
+      confirmInput.classList.add('is-invalid');
+      confirmInput.focus();
+      return;
+    }
+
+    const submit = document.getElementById('create-submit');
+    submit.disabled = true;
+    const payload = {
+      username: document.getElementById('create-username').value.trim(),
+      name: document.getElementById('create-name').value.trim(),
+      password: password,
+    };
+    const managerId = managerPicker ? managerPicker.value() : '';
+    if (managerId) payload.manager_id = managerId;
+
+    try {
+      await Api.post('/api/users/create', payload);
+      document.getElementById('create-user-form').reset();
+      if (managerPicker) managerPicker.reset();
+      Layout.hideModal('create-user-modal');
+      Layout.showToast('已建立會員', false);
+      listView.reloadFirstPage();
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    state.actor = await Layout.initShell();
+    if (!state.actor) return;
+
+    listView = ListView.create({
+      endpoint: '/api/users',
+      tbodyId: 'user-rows',
+      columnCount: 6,
+      emptyText: '沒有符合條件的會員',
+      renderRow: buildRow,
+    });
+
+    await loadManagerOptions();
+    listView.load();
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,30 @@
+/* 僅保留 Bootstrap 未涵蓋的樣式，其餘一律使用 Bootstrap 5 utility class。
+   新增樣式前請先確認 Bootstrap 是否已有對應的 class。 */
+
+/* display: flex/grid 會蓋掉 [hidden] 的預設 display: none，必須強制覆寫 */
+[hidden] { display: none !important; }
+
+/* 內容區寬度；表格頁面不要拉得太寬以免難讀 */
+.app-container { max-width: 960px; }
+
+/* 必填欄位的紅色米字號；在 label 加上 class="required" 即可 */
+.form-label.required::after {
+  content: " *";
+  color: var(--bs-danger);
+  font-weight: 700;
+}
+
+/* 右上角頭像：顯示使用者名稱的第一個字 */
+.avatar-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--bs-primary);
+  color: #fff;
+  font-weight: 600;
+}
+
+.login-card { max-width: 380px; }

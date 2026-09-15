@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}個人資料｜自動老虎機管理網站{% endblock %}
+
+{% block content %}
+{# FE-05 / FE-06 / FE-07 #}
+<div class="card shadow-sm">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+    <h1 class="h5 mb-0"><i class="fa-regular fa-id-card text-primary me-2"></i>個人資料</h1>
+    <div class="ms-auto d-flex gap-2">
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#edit-profile-modal">
+        <i class="fa-solid fa-pen me-1"></i>編輯資料
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#change-password-modal">
+        <i class="fa-solid fa-key me-1"></i>修改密碼
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-3 text-secondary fw-normal">帳號</dt>
+      <dd class="col-sm-9" id="profile-username">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">名稱</dt>
+      <dd class="col-sm-9" id="profile-name-text">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">角色</dt>
+      <dd class="col-sm-9" id="profile-role">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">狀態</dt>
+      <dd class="col-sm-9 mb-0" id="profile-status">—</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="modal fade" id="edit-profile-modal" tabindex="-1" aria-labelledby="edit-profile-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="profile-form">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="edit-profile-title">編輯個人資料</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label required" for="profile-name">顯示名稱</label>
+        <input type="text" class="form-control" id="profile-name" maxlength="100" required>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary" id="profile-submit">儲存</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal fade" id="change-password-modal" tabindex="-1" aria-labelledby="change-password-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="password-form">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="change-password-title">修改密碼</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label required" for="old-password">舊密碼</label>
+          <input type="password" class="form-control" id="old-password" autocomplete="current-password" required>
+        </div>
+        <div class="mb-3">
+          <label class="form-label required" for="new-password">新密碼</label>
+          <input type="password" class="form-control" id="new-password" minlength="8"
+                 placeholder="至少 8 個字元" autocomplete="new-password" required>
+        </div>
+        <div class="mb-1">
+          <label class="form-label required" for="confirm-password">確認新密碼</label>
+          <input type="password" class="form-control" id="confirm-password" minlength="8"
+                 placeholder="再輸入一次新密碼" autocomplete="new-password" required>
+          <div class="invalid-feedback">兩次輸入的新密碼不一致</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary" id="password-submit">變更密碼</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function render(user) {
+    // 每次更新成功後都用 API 回傳值重繪，不自己猜結果
+    document.getElementById('profile-username').textContent = user.username;
+    document.getElementById('profile-name-text').textContent = user.name;
+    document.getElementById('profile-name').value = user.name;
+
+    const role = document.getElementById('profile-role');
+    role.textContent = '';
+    role.appendChild(Layout.roleBadge(user.role));
+
+    const status = document.getElementById('profile-status');
+    status.textContent = '';
+    status.appendChild(Layout.statusBadge(user.status));
+  }
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    const user = await Layout.initShell();
+    if (!user) return;
+    render(user);
+  });
+
+  document.getElementById('profile-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = document.getElementById('profile-submit');
+    submit.disabled = true;
+    try {
+      const updated = await Api.post('/api/me/update', {
+        name: document.getElementById('profile-name').value.trim(),
+      });
+      render(updated);
+      Layout.hideModal('edit-profile-modal');
+      Layout.showToast('已更新個人資料', false);
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  document.getElementById('password-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    // 兩次輸入不一致就不送出；舊密碼正確與否由後端驗證
+    const newPassword = document.getElementById('new-password').value;
+    const confirmInput = document.getElementById('confirm-password');
+
+    if (newPassword !== confirmInput.value) {
+      confirmInput.classList.add('is-invalid');
+      confirmInput.focus();
+      return;
+    }
+    confirmInput.classList.remove('is-invalid');
+
+    const submit = document.getElementById('password-submit');
+    submit.disabled = true;
+    try {
+      await Api.post('/api/me/password', {
+        old_password: document.getElementById('old-password').value,
+        new_password: newPassword,
+      });
+      document.getElementById('password-form').reset();
+      Layout.hideModal('change-password-modal');
+      Layout.showToast('密碼已變更', false);
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+  document.getElementById('confirm-password').addEventListener('input', (event) => {
+    event.target.classList.remove('is-invalid');
+  });
+</script>
+{% endblock %}

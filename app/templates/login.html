@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}登入｜自動老虎機管理網站{% endblock %}
+
+{# 登入頁覆寫整個 layout：未登入時不該出現導覽列與帳號選單 #}
+{% block layout %}
+<main class="container d-flex flex-column justify-content-center min-vh-100">
+  <div class="card shadow-sm mx-auto w-100 login-card">
+    <div class="card-body p-4">
+      <h1 class="h5 text-center mb-1">
+        <i class="fa-solid fa-dice text-primary me-2"></i>自動老虎機管理網站
+      </h1>
+      <p class="text-center text-secondary small mb-4">請登入以繼續</p>
+
+      <form id="login-form">
+        <div class="mb-3">
+          <label class="form-label required" for="username">帳號</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fa-solid fa-user fa-fw"></i></span>
+            <input type="text" class="form-control" id="username" autocomplete="username" required>
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label required" for="password">密碼</label>
+          <div class="input-group">
+            <span class="input-group-text"><i class="fa-solid fa-lock fa-fw"></i></span>
+            <input type="password" class="form-control" id="password" autocomplete="current-password" required>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary w-100" id="login-button">
+          <i class="fa-solid fa-right-to-bracket me-2"></i>登入
+        </button>
+      </form>
+    </div>
+  </div>
+</main>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toast-container"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById('login-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const button = document.getElementById('login-button');
+    button.disabled = true;
+    try {
+      await Api.post('/api/auth/login', {
+        username: document.getElementById('username').value,
+        password: document.getElementById('password').value,
+      });
+      window.location.href = '/';
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

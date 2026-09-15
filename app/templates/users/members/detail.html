@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+{% block title %}會員詳情｜自動老虎機管理網站{% endblock %}
+
+{% block content %}
+{# FE-10 / FE-11 / FE-12 / FE-19 #}
+<div class="mb-3">
+  <a class="btn btn-link px-0 text-decoration-none" href="{{ url_for('pages.users_list') }}">
+    <i class="fa-solid fa-chevron-left me-1"></i>回會員列表
+  </a>
+</div>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+    <h1 class="h5 mb-0"><i class="fa-solid fa-user text-primary me-2"></i>會員詳情</h1>
+    <div class="ms-auto d-flex gap-2">
+      <button type="button" class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#edit-user-modal">
+        <i class="fa-solid fa-pen me-1"></i>編輯
+      </button>
+      <button type="button" class="btn btn-outline-secondary btn-sm" id="toggle-status">
+        <i class="fa-solid fa-user-slash me-1" id="toggle-status-icon"></i><span id="toggle-status-text">停用</span>
+      </button>
+    </div>
+  </div>
+  <div class="card-body">
+    <dl class="row mb-0">
+      <dt class="col-sm-3 text-secondary fw-normal">帳號</dt>
+      <dd class="col-sm-9" id="detail-username">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">名稱</dt>
+      <dd class="col-sm-9" id="detail-name">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">角色</dt>
+      <dd class="col-sm-9" id="detail-role">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">狀態</dt>
+      <dd class="col-sm-9" id="detail-status">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">所屬管理員</dt>
+      <dd class="col-sm-9" id="detail-manager">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">建立時間</dt>
+      <dd class="col-sm-9" id="detail-created">—</dd>
+      <dt class="col-sm-3 text-secondary fw-normal">更新時間</dt>
+      <dd class="col-sm-9 mb-0" id="detail-updated">—</dd>
+    </dl>
+  </div>
+</div>
+
+<div class="modal fade" id="edit-user-modal" tabindex="-1" aria-labelledby="edit-user-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="edit-user-form">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="edit-user-title">編輯會員</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label required" for="user-name">名稱</label>
+          <input type="text" class="form-control" id="user-name" maxlength="100" required>
+        </div>
+        {# 只有超級管理員能改歸屬；ADMIN 連欄位都看不到 #}
+        <div id="edit-manager-field" hidden>
+          <label class="form-label" for="edit-manager-id">所屬管理員</label>
+          <div class="input-group input-group-sm mb-2">
+            <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+            <input type="text" class="form-control" id="edit-manager-search" placeholder="輸入關鍵字篩選">
+          </div>
+          <select class="form-select" id="edit-manager-id"></select>
+          <div class="form-text" id="edit-manager-hint"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+        <button type="submit" class="btn btn-primary" id="edit-submit">儲存</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  // target = 目前看的會員；每次更新後重新 render，避免畫面跟 DB 不同步
+  const state = { actor: null, target: null, managerNames: {} };
+  const userId = new URLSearchParams(window.location.search).get('id');
+  let managerPicker = null;
+
+  function setNode(elementId, node) {
+    const element = document.getElementById(elementId);
+    element.textContent = '';
+    element.appendChild(node);
+  }
+
+  function render(user) {
+    state.target = user;
+    document.getElementById('detail-username').textContent = user.username;
+    document.getElementById('detail-name').textContent = user.name;
+    document.getElementById('detail-created').textContent = Layout.formatDateTime(user.created_at);
+    document.getElementById('detail-updated').textContent = Layout.formatDateTime(user.updated_at);
+    document.getElementById('detail-manager').textContent =
+      user.manager_id ? (state.managerNames[user.manager_id] || user.manager_id) : '—';
+    setNode('detail-role', Layout.roleBadge(user.role));
+    setNode('detail-status', Layout.statusBadge(user.status));
+    document.getElementById('user-name').value = user.name;
+    document.getElementById('toggle-status-icon').className =
+      (user.status ? 'fa-solid fa-user-slash' : 'fa-solid fa-user-check') + ' me-1';
+    document.getElementById('toggle-status-text').textContent = user.status ? '停用' : '啟用';
+    // 打開編輯視窗時預先選到目前的歸屬
+    if (managerPicker) managerPicker.setValue(user.manager_id);
+  }
+
+  async function loadManagers() {
+    // 只有超級管理員能改歸屬，其他角色只需要能把自己的 id 換成名稱
+    if (Layout.roleCode(state.actor.role) !== 'SUPER_ADMIN') {
+      state.managerNames[state.actor.id] = state.actor.name;
+      return;
+    }
+
+    managerPicker = ManagerPicker.create({
+      selectId: 'edit-manager-id',
+      searchId: 'edit-manager-search',
+      hintId: 'edit-manager-hint',
+      emptyLabel: '（不變更）',
+    });
+    await managerPicker.load();
+
+    // 含停用的管理員，否則舊歸屬的名稱會顯示不出來
+    const data = await Api.get('/api/admins', { page: 1, page_size: 100 });
+    for (const admin of data.items) {
+      state.managerNames[admin.id] = admin.name;
+    }
+    document.getElementById('edit-manager-field').hidden = false;
+  }
+
+  async function reload() {
+    const user = await Api.get('/api/users/detail', { id: userId });
+    render(user);
+  }
+
+  document.getElementById('edit-user-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const submit = document.getElementById('edit-submit');
+    submit.disabled = true;
+    try {
+      await Api.post('/api/users/update', {
+        id: userId,
+        name: document.getElementById('user-name').value.trim(),
+      });
+
+      // 歸屬是獨立端點（只有 SUPER_ADMIN 可呼叫），有改才送
+      const selectedManager = managerPicker ? managerPicker.value() : '';
+      if (selectedManager && selectedManager !== (state.target.manager_id || '')) {
+        await Api.post('/api/users/assign-manager', { id: userId, manager_id: selectedManager });
+      }
+
+      await reload();
+      Layout.hideModal('edit-user-modal');
+      Layout.showToast('已更新會員資料', false);
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      submit.disabled = false;
+    }
+  });
+
+  document.getElementById('toggle-status').addEventListener('click', async () => {
+    const target = state.target;
+    const confirmed = await Layout.confirmAction({
+      title: target.status ? '停用會員' : '啟用會員',
+      message: `確定要${target.status ? '停用' : '啟用'}「${target.name}」（${target.username}）嗎？`,
+      detail: target.status ? '停用後該帳號將無法登入。' : '啟用後該帳號可以重新登入。',
+      confirmText: target.status ? '停用' : '啟用',
+      variant: target.status ? 'btn-warning' : 'btn-success',
+    });
+    if (!confirmed) return;
+
+    try {
+      const updated = await Api.post('/api/users/status', { id: target.id, status: !target.status });
+      render(updated);
+      Layout.showToast('已更新會員狀態', false);
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    }
+  });
+
+
+  window.addEventListener('DOMContentLoaded', async () => {
+    state.actor = await Layout.initShell();
+    if (!state.actor) return;
+    if (Layout.roleCode(state.actor.role) === 'USER') document.getElementById('toggle-status').hidden = true;
+    Layout.setLoading(true);
+    try {
+      await loadManagers();
+      await reload();
+    } catch (error) {
+      Layout.showToast(error.message, true);
+    } finally {
+      Layout.setLoading(false);
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,63 @@
+{# 列表頁共用區塊；DOM id 與 static/js/list-view.js 約定一致，不可隨意改名。
+   會員（members）與管理員（admins）兩個子頁籤共用。 #}
+
+{# 查詢列：關鍵字 + 狀態篩選 + 新增按鈕（開啟傳入的 modal） #}
+{% macro search_toolbar(create_modal_id, keyword_placeholder='搜尋帳號或名稱') %}
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <form id="search-form" class="row g-2 align-items-center">
+      <div class="col-12 col-md-5">
+        <div class="input-group">
+          <span class="input-group-text"><i class="fa-solid fa-magnifying-glass"></i></span>
+          <input type="search" class="form-control" id="search-keyword" placeholder="{{ keyword_placeholder }}">
+        </div>
+      </div>
+      <div class="col-6 col-md-3">
+        <select class="form-select" id="search-status" aria-label="狀態篩選">
+          <option value="">全部狀態</option>
+          <option value="true">啟用</option>
+          <option value="false">停用</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <button class="btn btn-outline-secondary w-100" type="submit">
+          <i class="fa-solid fa-magnifying-glass me-1"></i>查詢
+        </button>
+      </div>
+      <div class="col-12 col-md-2 text-md-end">
+        <button type="button" class="btn btn-primary w-100" data-bs-toggle="modal" data-bs-target="#{{ create_modal_id }}">
+          <i class="fa-solid fa-user-plus me-1"></i>新增
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endmacro %}
+
+{# 分頁列；按鈕的 disabled 狀態由 list-view.js 控制 #}
+{% macro pager() %}
+<div class="card-footer bg-white d-flex align-items-center gap-2">
+  <button type="button" class="btn btn-outline-secondary btn-sm" id="prev-page" aria-label="上一頁">
+    <i class="fa-solid fa-chevron-left"></i>
+  </button>
+  <button type="button" class="btn btn-outline-secondary btn-sm" id="next-page" aria-label="下一頁">
+    <i class="fa-solid fa-chevron-right"></i>
+  </button>
+  <span class="text-secondary small" id="pagination-info"></span>
+</div>
+{% endmacro %}
+
+{# 密碼 + 確認密碼；一致性比對在各頁的 submit handler 裡做 #}
+{% macro password_fields(password_id, confirm_id) %}
+<div class="mb-3">
+  <label class="form-label required" for="{{ password_id }}">密碼</label>
+  <input type="password" class="form-control" id="{{ password_id }}" minlength="8"
+         placeholder="至少 8 個字元" autocomplete="new-password" required>
+</div>
+<div class="mb-3">
+  <label class="form-label required" for="{{ confirm_id }}">確認密碼</label>
+  <input type="password" class="form-control" id="{{ confirm_id }}" minlength="8"
+         placeholder="再輸入一次密碼" autocomplete="new-password" required>
+  <div class="invalid-feedback">兩次輸入的密碼不一致</div>
+</div>
+{% endmacro %}
