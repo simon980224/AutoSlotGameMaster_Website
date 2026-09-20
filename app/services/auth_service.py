@@ -24,6 +24,11 @@ def now_iso() -> str:
     return datetime.now(TAIPEI).isoformat(timespec="seconds")
 
 
+def today() -> str:
+    """公告「今日不再顯示」等以日期為單位比對的唯一來源，固定台北時區的 YYYY-MM-DD。"""
+    return datetime.now(TAIPEI).date().isoformat()
+
+
 def hash_password(raw_password: str) -> str:
     return generate_password_hash(raw_password)
 

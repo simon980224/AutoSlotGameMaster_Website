@@ -3,7 +3,9 @@
 
 {# FE-04：登入後首頁，歡迎資訊 + 儀表板區塊。
 #dashboard-grid 之後要擴充新的儀表板，直接在裡面加一個 .col-* 卡片即可，
-若需要串資料再比照 #dashboard-org-tree 寫一個對應的 load 函式，在 DOMContentLoaded 內呼叫。 #}
+若需要串資料再比照 #dashboard-org-tree 寫一個對應的 load 函式，在 DOMContentLoaded 內呼叫。
+FE-26：#announcement-list 卡片與 #announcement-modal 彈窗共用 GET /api/announcements/active 的資料；
+彈窗「今日不再顯示」勾選並關閉後呼叫 POST /api/announcements/dismiss-today（見 loadAnnouncements()）。 #}
 {% block content %}
 <div class="card shadow-sm mb-3">
   <div class="card-body d-flex align-items-center gap-3">
@@ -28,8 +30,20 @@
     </div>
   </div>
 
-  {# 儀表板 2：樣板資料，之後接上真正的統計數字 #}
-  <div class="col-12 col-md-6 col-xl-5">
+  {# 儀表板 2：系統公告；資料與首頁彈窗共用 /api/announcements/active #}
+  <div class="col-12 col-md-6 col-xl-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white d-flex align-items-center">
+        <h2 class="h6 mb-0"><i class="fa-solid fa-bullhorn text-primary me-2"></i>系統公告</h2>
+      </div>
+      <ul class="list-group list-group-flush" id="announcement-list">
+        <li class="list-group-item small text-secondary">載入中…</li>
+      </ul>
+    </div>
+  </div>
+
+  {# 儀表板 3：樣板資料，之後接上真正的統計數字 #}
+  <div class="col-12 col-md-6 col-xl-6">
     <div class="card shadow-sm h-100">
       <div class="card-header bg-white d-flex align-items-center">
         <h2 class="h6 mb-0"><i class="fa-solid fa-chart-simple text-primary me-2"></i>本月概況</h2>
@@ -47,18 +61,27 @@
       </div>
     </div>
   </div>
+</div>
 
-  {# 儀表板 3：樣板資料，示意公告類型的區塊 #}
-  <div class="col-12 col-md-6 col-xl-5">
-    <div class="card shadow-sm h-100">
-      <div class="card-header bg-white d-flex align-items-center">
-        <h2 class="h6 mb-0"><i class="fa-solid fa-bullhorn text-primary me-2"></i>系統公告</h2>
-        <span class="badge text-bg-light ms-auto">樣板資料</span>
+{# 登入後首次進首頁時，若有公告且今天尚未關閉過就自動彈出 #}
+<div class="modal fade" id="announcement-modal" tabindex="-1" aria-labelledby="announcement-modal-title"
+  aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6" id="announcement-modal-title">
+          <i class="fa-solid fa-bullhorn text-primary me-2"></i>系統公告
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
       </div>
-      <ul class="list-group list-group-flush">
-        <li class="list-group-item small">老虎機 EXE 控制功能開發中，敬請期待。</li>
-        <li class="list-group-item small">建議定期於「個人資料」頁面更新密碼。</li>
-      </ul>
+      <ul class="list-group list-group-flush" id="announcement-modal-list"></ul>
+      <div class="modal-footer d-flex align-items-center">
+        <div class="form-check me-auto">
+          <input class="form-check-input" type="checkbox" id="announcement-dismiss-today">
+          <label class="form-check-label small" for="announcement-dismiss-today">今日不再顯示</label>
+        </div>
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">關閉</button>
+      </div>
     </div>
   </div>
 </div>
@@ -71,6 +94,72 @@
     if (code === 'SUPER_ADMIN') return 'fa-solid fa-crown text-danger';
     if (code === 'ADMIN') return 'fa-solid fa-user-shield text-primary';
     return 'fa-solid fa-user text-info';
+  }
+
+  function buildAnnouncementItem(announcement) {
+    const item = document.createElement('li');
+    item.className = 'list-group-item small';
+    if (announcement.title) {
+      const title = document.createElement('div');
+      title.className = 'fw-semibold';
+      title.textContent = announcement.title;
+      item.appendChild(title);
+    }
+    const content = document.createElement('div');
+    content.className = announcement.title ? 'text-secondary' : '';
+    content.textContent = announcement.content;
+    item.appendChild(content);
+    return item;
+  }
+
+  function renderAnnouncementCard(items) {
+    const list = document.getElementById('announcement-list');
+    list.textContent = '';
+    if (items.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'list-group-item small text-secondary';
+      empty.textContent = '目前沒有公告';
+      list.appendChild(empty);
+      return;
+    }
+    for (const announcement of items) {
+      list.appendChild(buildAnnouncementItem(announcement));
+    }
+  }
+
+  function showAnnouncementModal(items) {
+    const modalList = document.getElementById('announcement-modal-list');
+    modalList.textContent = '';
+    for (const announcement of items) {
+      modalList.appendChild(buildAnnouncementItem(announcement));
+    }
+
+    const checkbox = document.getElementById('announcement-dismiss-today');
+    checkbox.checked = false;
+    const element = document.getElementById('announcement-modal');
+
+    element.addEventListener('hidden.bs.modal', async () => {
+      if (!checkbox.checked) return;
+      try {
+        await Api.post('/api/announcements/dismiss-today');
+      } catch (error) {
+        Layout.showToast(error.message, true);
+      }
+    }, { once: true });
+
+    new bootstrap.Modal(element).show();
+  }
+
+  async function loadAnnouncements() {
+    try {
+      const data = await Api.get('/api/announcements/active');
+      renderAnnouncementCard(data.items);
+      if (data.items.length > 0 && !data.dismissed_today) {
+        showAnnouncementModal(data.items);
+      }
+    } catch (error) {
+      renderAnnouncementCard([]);
+    }
   }
 
   // 節點本身的內容：圖示 + 名稱 + 帳號 + 狀態徽章；一律用 textContent，避免 innerHTML 帶來 XSS 風險
@@ -141,6 +230,8 @@
       document.getElementById('dashboard-org-tree').hidden = false;
       await loadOrgTree();
     }
+
+    await loadAnnouncements();
   });
 </script>
 {% endblock %}

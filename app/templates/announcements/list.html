@@ -1,0 +1,212 @@
+{% extends "base.html" %}
+{% from "users/partials/list.html" import search_toolbar, pager %}
+{% block title %}公告管理｜自動老虎機管理網站{% endblock %}
+
+{% block content %}
+{# FE-27：公告管理列表。只有 SUPER_ADMIN 看得到選單入口，寫入類 API 也限 SUPER_ADMIN，此頁 JS 不再另外擋 #}
+{{ search_toolbar('create-announcement-modal', keyword_placeholder='搜尋標題或內容') }}
+
+<div class="card shadow-sm">
+    <div class="card-header bg-white">
+        <h1 class="h6 mb-0"><i class="fa-solid fa-bullhorn text-primary me-2"></i>公告列表</h1>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th scope="col">標題</th>
+                    <th scope="col">內容</th>
+                    <th scope="col">狀態</th>
+                    <th scope="col">建立時間</th>
+                    <th scope="col" class="text-end">操作</th>
+                </tr>
+            </thead>
+            <tbody id="announcement-rows"></tbody>
+        </table>
+    </div>
+    {{ pager() }}
+</div>
+
+<div class="modal fade" id="create-announcement-modal" tabindex="-1" aria-labelledby="create-announcement-title"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="create-announcement-form">
+            <div class="modal-header">
+                <h2 class="modal-title h6" id="create-announcement-title">
+                    <i class="fa-solid fa-bullhorn text-primary me-2"></i>新增公告
+                </h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="create-title">標題（選填）</label>
+                    <input type="text" class="form-control" id="create-title" maxlength="100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label required" for="create-content">內容</label>
+                    <textarea class="form-control" id="create-content" rows="4" maxlength="1000" required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="submit" class="btn btn-primary" id="create-submit">建立</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="modal fade" id="edit-announcement-modal" tabindex="-1" aria-labelledby="edit-announcement-title"
+    aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <form class="modal-content" id="edit-announcement-form">
+            <div class="modal-header">
+                <h2 class="modal-title h6" id="edit-announcement-title">編輯公告</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="關閉"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label" for="edit-title">標題（選填）</label>
+                    <input type="text" class="form-control" id="edit-title" maxlength="100">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label required" for="edit-content">內容</label>
+                    <textarea class="form-control" id="edit-content" rows="4" maxlength="1000" required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="submit" class="btn btn-primary" id="edit-submit">儲存</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let listView = null;
+    let editingId = null;
+
+    function contentPreview(content) {
+        const oneLine = content.replace(/\s+/g, ' ').trim();
+        return oneLine.length > 40 ? oneLine.slice(0, 40) + '…' : oneLine;
+    }
+
+    function buildRow(announcement) {
+        const row = document.createElement('tr');
+        ListView.textCell(row, announcement.title || '—');
+        ListView.textCell(row, contentPreview(announcement.content));
+        ListView.nodeCell(row, Layout.statusBadge(announcement.is_active));
+        ListView.textCell(row, Layout.formatDateTime(announcement.created_at));
+        ListView.actionCell(row, [
+            ListView.iconButton('fa-solid fa-pen', '編輯公告', () => openEditModal(announcement)),
+            ListView.iconButton(
+                announcement.is_active ? 'fa-solid fa-eye-slash' : 'fa-solid fa-eye',
+                announcement.is_active ? '停用公告' : '啟用公告',
+                () => toggleStatus(announcement)),
+            ListView.iconButton('fa-solid fa-trash', '刪除公告',
+                () => removeAnnouncement(announcement), 'btn-outline-danger'),
+        ]);
+        return row;
+    }
+
+    function openEditModal(announcement) {
+        editingId = announcement.id;
+        document.getElementById('edit-title').value = announcement.title || '';
+        document.getElementById('edit-content').value = announcement.content;
+        new bootstrap.Modal(document.getElementById('edit-announcement-modal')).show();
+    }
+
+    async function toggleStatus(announcement) {
+        const confirmed = await Layout.confirmAction({
+            title: announcement.is_active ? '停用公告' : '啟用公告',
+            message: `確定要${announcement.is_active ? '停用' : '啟用'}這則公告嗎？`,
+            detail: announcement.is_active ? '停用後首頁與彈窗都不會再顯示這則公告。' : '啟用後將重新出現在首頁與彈窗。',
+            confirmText: announcement.is_active ? '停用' : '啟用',
+            variant: announcement.is_active ? 'btn-warning' : 'btn-success',
+        });
+        if (!confirmed) return;
+
+        try {
+            await Api.post('/api/announcements/status', { id: announcement.id, status: !announcement.is_active });
+            Layout.showToast('已更新公告狀態', false);
+            listView.load();
+        } catch (error) {
+            Layout.showToast(error.message, true);
+        }
+    }
+
+    async function removeAnnouncement(announcement) {
+        const confirmed = await Layout.confirmAction({
+            title: '刪除公告',
+            message: '確定要刪除這則公告嗎？',
+            detail: '此操作無法復原。',
+            confirmText: '刪除',
+            variant: 'btn-danger',
+        });
+        if (!confirmed) return;
+
+        try {
+            await Api.post('/api/announcements/delete', { id: announcement.id });
+            Layout.showToast('已刪除公告', false);
+            listView.load();
+        } catch (error) {
+            Layout.showToast(error.message, true);
+        }
+    }
+
+    document.getElementById('create-announcement-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = document.getElementById('create-submit');
+        submit.disabled = true;
+        try {
+            await Api.post('/api/announcements/create', {
+                title: document.getElementById('create-title').value.trim() || null,
+                content: document.getElementById('create-content').value.trim(),
+            });
+            document.getElementById('create-announcement-form').reset();
+            Layout.hideModal('create-announcement-modal');
+            Layout.showToast('已建立公告', false);
+            listView.reloadFirstPage();
+        } catch (error) {
+            Layout.showToast(error.message, true);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    document.getElementById('edit-announcement-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const submit = document.getElementById('edit-submit');
+        submit.disabled = true;
+        try {
+            await Api.post('/api/announcements/update', {
+                id: editingId,
+                title: document.getElementById('edit-title').value.trim() || null,
+                content: document.getElementById('edit-content').value.trim(),
+            });
+            Layout.hideModal('edit-announcement-modal');
+            Layout.showToast('已更新公告', false);
+            listView.load();
+        } catch (error) {
+            Layout.showToast(error.message, true);
+        } finally {
+            submit.disabled = false;
+        }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+        const user = await Layout.initShell();
+        if (!user) return;
+
+        listView = ListView.create({
+            endpoint: '/api/announcements',
+            tbodyId: 'announcement-rows',
+            columnCount: 5,
+            emptyText: '目前沒有公告',
+            renderRow: buildRow,
+        });
+        listView.load();
+    });
+</script>
+{% endblock %}

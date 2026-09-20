@@ -10,7 +10,7 @@ from flask_wtf.csrf import CSRFProtect
 from app import db
 from app.config import Config, check_production_config
 from app.errors.handlers import register_error_handlers
-from app.routes import admins, auth, dashboard, me, pages, users
+from app.routes import admins, announcements, auth, dashboard, me, pages, users
 
 csrf = CSRFProtect()
 
@@ -36,6 +36,7 @@ def create_app(config_object=Config) -> Flask:
     app.register_blueprint(admins.bp)  # /api/admins/*
     app.register_blueprint(me.bp)      # /api/me/*
     app.register_blueprint(dashboard.bp)  # /api/dashboard/*
+    app.register_blueprint(announcements.bp)  # /api/announcements/*
 
     # 放在最後，確保能接到 blueprint 內拋出的 ApiError
     register_error_handlers(app)

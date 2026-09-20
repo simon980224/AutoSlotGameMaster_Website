@@ -68,3 +68,10 @@ def admins_list():
 def admins_detail():
     guard = _require_login_page()
     return guard or render_template("users/admins/detail.html")
+
+
+@bp.get("/announcements")
+def announcements_list():
+    """公告管理；導覽選單只讓 SUPER_ADMIN 看到入口，實際授權仍由 API 端把關。"""
+    guard = _require_login_page()
+    return guard or render_template("announcements/list.html")
