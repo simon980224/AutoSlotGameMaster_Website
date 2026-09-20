@@ -18,7 +18,7 @@ bp = Blueprint("me_api", __name__, url_prefix="/api/me")
 def update_profile():
     actor = auth_service.current_user()
     body = json_body()
-    return success(user_service.update_name(actor["id"], required_name(body)))
+    return success(user_service.update_name(actor["id"], required_name(body), actor["id"]))
 
 
 @bp.post("/password")

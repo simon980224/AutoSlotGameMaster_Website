@@ -36,6 +36,17 @@ def init_db() -> None:
     schema_path = Path(current_app.root_path) / SCHEMA_FILE
     get_db().executescript(schema_path.read_text(encoding="utf-8"))
     get_db().commit()
+    _ensure_user_audit_columns()
+
+
+def _ensure_user_audit_columns() -> None:
+    """相容既有資料庫：CREATE TABLE IF NOT EXISTS 不會替既有的 users 表補上新欄位。"""
+    db = get_db()
+    existing = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+    for column in ("created_by", "updated_by"):
+        if column not in existing:
+            db.execute(f"ALTER TABLE users ADD COLUMN {column} TEXT NULL REFERENCES users(id)")
+    db.commit()
 
 
 def init_app(app) -> None:

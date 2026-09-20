@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}首頁｜自動老虎機管理網站{% endblock %}
 
-{# FE-04：登入後首頁，只顯示歡迎資訊，功能一律從左側選單進入 #}
+{# FE-04：登入後首頁，歡迎資訊 + 儀表板區塊。
+#dashboard-grid 之後要擴充新的儀表板，直接在裡面加一個 .col-* 卡片即可，
+若需要串資料再比照 #dashboard-org-tree 寫一個對應的 load 函式，在 DOMContentLoaded 內呼叫。 #}
 {% block content %}
-<div class="card shadow-sm">
+<div class="card shadow-sm mb-3">
   <div class="card-body d-flex align-items-center gap-3">
     <span class="avatar-circle fs-5" id="welcome-avatar"><i class="fa-solid fa-user"></i></span>
     <div>
@@ -12,10 +14,120 @@
     </div>
   </div>
 </div>
+
+<div class="row g-3" id="dashboard-grid">
+  {# 儀表板 1：組織架構樹；USER 沒有下屬可管，登入後維持隱藏；寬度與歡迎卡片一致所以用 col-12 #}
+  <div class="col-12" id="dashboard-org-tree" hidden>
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white">
+        <h2 class="h6 mb-0"><i class="fa-solid fa-sitemap text-primary me-2"></i>組織架構</h2>
+      </div>
+      <div class="card-body overflow-x-auto">
+        <div id="org-tree" class="small text-secondary">載入中…</div>
+      </div>
+    </div>
+  </div>
+
+  {# 儀表板 2：樣板資料，之後接上真正的統計數字 #}
+  <div class="col-12 col-md-6 col-xl-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white d-flex align-items-center">
+        <h2 class="h6 mb-0"><i class="fa-solid fa-chart-simple text-primary me-2"></i>本月概況</h2>
+        <span class="badge text-bg-light ms-auto">樣板資料</span>
+      </div>
+      <div class="card-body">
+        <dl class="row mb-0">
+          <dt class="col-7 text-secondary fw-normal">新增會員數</dt>
+          <dd class="col-5 text-end mb-2">12</dd>
+          <dt class="col-7 text-secondary fw-normal">新增管理員數</dt>
+          <dd class="col-5 text-end mb-2">1</dd>
+          <dt class="col-7 text-secondary fw-normal">停用帳號數</dt>
+          <dd class="col-5 text-end mb-0">3</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  {# 儀表板 3：樣板資料，示意公告類型的區塊 #}
+  <div class="col-12 col-md-6 col-xl-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-header bg-white d-flex align-items-center">
+        <h2 class="h6 mb-0"><i class="fa-solid fa-bullhorn text-primary me-2"></i>系統公告</h2>
+        <span class="badge text-bg-light ms-auto">樣板資料</span>
+      </div>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item small">老虎機 EXE 控制功能開發中，敬請期待。</li>
+        <li class="list-group-item small">建議定期於「個人資料」頁面更新密碼。</li>
+      </ul>
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block scripts %}
 <script>
+  function roleIcon(role) {
+    const code = Layout.roleCode(role);
+    if (code === 'SUPER_ADMIN') return 'fa-solid fa-crown text-danger';
+    if (code === 'ADMIN') return 'fa-solid fa-user-shield text-primary';
+    return 'fa-solid fa-user text-info';
+  }
+
+  // 節點本身的內容：圖示 + 名稱 + 帳號 + 狀態徽章；一律用 textContent，避免 innerHTML 帶來 XSS 風險
+  function buildOrgNode(user) {
+    const node = document.createElement('div');
+    node.className = 'org-node';
+
+    const iconRow = document.createElement('div');
+    iconRow.className = 'd-flex align-items-center justify-content-center gap-2';
+    const icon = document.createElement('i');
+    icon.className = roleIcon(user.role);
+    iconRow.appendChild(icon);
+    const name = document.createElement('span');
+    name.className = 'fw-semibold text-body';
+    name.textContent = user.name;
+    iconRow.appendChild(name);
+    node.appendChild(iconRow);
+
+    const username = document.createElement('div');
+    username.className = 'text-secondary small';
+    username.textContent = `@${user.username}`;
+    node.appendChild(username);
+
+    node.appendChild(Layout.statusBadge(user.status));
+    return node;
+  }
+
+  // 這一層只負責 li/ul 的巢狀結構，節點內容交給 buildOrgNode()
+  function buildTreeItem(treeNode) {
+    const li = document.createElement('li');
+    li.appendChild(buildOrgNode(treeNode.user));
+
+    if (treeNode.children.length > 0) {
+      const ul = document.createElement('ul');
+      for (const child of treeNode.children) {
+        ul.appendChild(buildTreeItem(child));
+      }
+      li.appendChild(ul);
+    }
+    return li;
+  }
+
+  async function loadOrgTree() {
+    const container = document.getElementById('org-tree');
+    try {
+      const tree = await Api.get('/api/dashboard/org-tree');
+      const root = document.createElement('ul');
+      root.className = 'org-chart';
+      root.appendChild(buildTreeItem(tree));
+      container.textContent = '';
+      container.appendChild(root);
+    } catch (error) {
+      container.textContent = '';
+      Layout.showToast(error.message, true);
+    }
+  }
+
   window.addEventListener('DOMContentLoaded', async () => {
     const user = await Layout.initShell();
     if (!user) return;
@@ -23,6 +135,12 @@
     document.getElementById('current-name').textContent = user.name;
     document.getElementById('welcome-avatar').textContent = user.name.trim().charAt(0);
     document.getElementById('current-role-badge').appendChild(Layout.roleBadge(user.role));
+
+    // 只有管得到下屬的角色才看得到組織架構樹
+    if (Layout.roleCode(user.role) !== 'USER') {
+      document.getElementById('dashboard-org-tree').hidden = false;
+      await loadOrgTree();
+    }
   });
 </script>
 {% endblock %}

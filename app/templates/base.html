@@ -1,12 +1,13 @@
 {# 共用版型：Bootstrap 5 navbar + offcanvas 選單 + 帳號下拉（FE-03 / FE-21）
 
-   子樣板可覆寫的區塊：
-     title    分頁標題
-     layout   整個外框（登入頁用這個覆寫掉導覽列）
-     content  主內容區
-     scripts  頁面專屬 JS #}
+子樣板可覆寫的區塊：
+title 分頁標題
+layout 整個外框（登入頁用這個覆寫掉導覽列）
+content 主內容區
+scripts 頁面專屬 JS #}
 <!DOCTYPE html>
 <html lang="zh-Hant">
+
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,23 +17,24 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
 </head>
+
 <body class="bg-body-tertiary">
   {% block layout %}
   <nav class="navbar bg-white border-bottom sticky-top">
     <div class="container-fluid position-relative">
-      <button class="btn btn-link link-secondary fs-5 p-0 text-decoration-none" type="button"
-              data-bs-toggle="offcanvas" data-bs-target="#app-drawer" aria-controls="app-drawer" aria-label="開啟選單">
+      <button class="btn btn-link link-secondary fs-5 p-0 text-decoration-none" type="button" data-bs-toggle="offcanvas"
+        data-bs-target="#app-drawer" aria-controls="app-drawer" aria-label="開啟選單">
         <i class="fa-solid fa-bars"></i>
       </button>
 
       <a class="navbar-brand fw-bold m-0 position-absolute top-50 start-50 translate-middle text-nowrap"
-         href="{{ url_for('pages.index') }}">
+        href="{{ url_for('pages.index') }}">
         <i class="fa-solid fa-dice text-primary me-2"></i>自動老虎機管理網站
       </a>
 
       <div class="dropdown">
         <button class="btn p-0 border-0" type="button" id="avatar-button" data-bs-toggle="dropdown"
-                aria-expanded="false" aria-label="帳號選單">
+          aria-expanded="false" aria-label="帳號選單">
           <span class="avatar-circle" id="avatar-initial"><i class="fa-solid fa-user"></i></span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
@@ -40,7 +42,9 @@
             <div class="fw-semibold" id="account-name">—</div>
             <div class="small text-secondary" id="account-role">—</div>
           </li>
-          <li><hr class="dropdown-divider"></li>
+          <li>
+            <hr class="dropdown-divider">
+          </li>
           <li>
             <a class="dropdown-item" href="{{ url_for('pages.profile') }}">
               <i class="fa-regular fa-id-card fa-fw me-2"></i>個人資料
@@ -56,7 +60,8 @@
     </div>
   </nav>
 
-  <div class="offcanvas offcanvas-start" tabindex="-1" id="app-drawer" aria-labelledby="app-drawer-label">    <div class="offcanvas-header border-bottom">
+  <div class="offcanvas offcanvas-start" tabindex="-1" id="app-drawer" aria-labelledby="app-drawer-label">
+    <div class="offcanvas-header border-bottom">
       <h5 class="offcanvas-title" id="app-drawer-label">選單</h5>
       <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="關閉"></button>
     </div>
@@ -65,17 +70,18 @@
         {# data-role 決定哪些角色看得到，由 layout.js 的 applyRoleVisibility() 套用 #}
         <div class="nav-section" data-role="SUPER_ADMIN,ADMIN" hidden>
           <button class="btn btn-link w-100 d-flex align-items-center justify-content-between px-3 py-2
-                         text-decoration-none link-body-emphasis fw-semibold" type="button"
-                  data-bs-toggle="collapse" data-bs-target="#nav-user-management"
-                  aria-expanded="true" aria-controls="nav-user-management">
+                         text-decoration-none link-body-emphasis fw-semibold" type="button" data-bs-toggle="collapse"
+            data-bs-target="#nav-user-management" aria-expanded="true" aria-controls="nav-user-management">
             <span><i class="fa-solid fa-users-gear fa-fw me-2"></i>用戶管理</span>
             <i class="fa-solid fa-chevron-down small"></i>
           </button>
           <div class="collapse show" id="nav-user-management">
-            <a class="nav-link ps-5 pe-3 py-2 link-body-emphasis" href="{{ url_for('pages.admins_list') }}" data-role="SUPER_ADMIN">
+            <a class="nav-link ps-5 pe-3 py-2 link-body-emphasis" href="{{ url_for('pages.admins_list') }}"
+              data-role="SUPER_ADMIN">
               <i class="fa-solid fa-user-shield fa-fw me-2"></i>管理員管理
             </a>
-            <a class="nav-link ps-5 pe-3 py-2 link-body-emphasis" href="{{ url_for('pages.users_list') }}" data-role="SUPER_ADMIN,ADMIN">
+            <a class="nav-link ps-5 pe-3 py-2 link-body-emphasis" href="{{ url_for('pages.users_list') }}"
+              data-role="SUPER_ADMIN,ADMIN">
               <i class="fa-solid fa-user fa-fw me-2"></i>會員管理
             </a>
           </div>
@@ -115,10 +121,12 @@
   {% endblock %}
 
   <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/gsap/gsap.min.js') }}"></script>
   <script src="{{ url_for('static', filename='js/api.js') }}"></script>
   <script src="{{ url_for('static', filename='js/layout.js') }}"></script>
   <script src="{{ url_for('static', filename='js/list-view.js') }}"></script>
   <script src="{{ url_for('static', filename='js/manager-picker.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
+
 </html>

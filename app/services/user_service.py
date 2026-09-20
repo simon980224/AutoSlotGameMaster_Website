@@ -21,8 +21,11 @@ from app.services import role_service
 from app.services.auth_service import hash_password, now_iso
 
 INSERT_SQL = """
-INSERT INTO users (id, username, password_hash, name, role, status, manager_id, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO users (
+    id, username, password_hash, name, role, status, manager_id,
+    created_at, updated_at, created_by, updated_by
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 
@@ -109,7 +112,14 @@ def assert_valid_manager(manager_id: str, target_role: str) -> None:
         raise bad_request(f"不可指派給已停用的{expected['name']}")
 
 
-def create_user(username: str, name: str, password: str, role: str, manager_id: str | None) -> dict:
+def create_user(
+    username: str,
+    name: str,
+    password: str,
+    role: str,
+    manager_id: str | None,
+    actor_id: str | None = None,
+) -> dict:
     # 最高階沒有上層；其餘角色有帶 manager_id 才驗證（允許先建立、後指派）
     if role == ROLE_SUPER_ADMIN:
         manager_id = None
@@ -122,7 +132,10 @@ def create_user(username: str, name: str, password: str, role: str, manager_id: 
     try:
         db.execute(
             INSERT_SQL,
-            (user_id, username, hash_password(password), name, role, 1, manager_id, timestamp, timestamp),
+            (
+                user_id, username, hash_password(password), name, role, 1, manager_id,
+                timestamp, timestamp, actor_id, actor_id,
+            ),
         )
     except sqlite3.IntegrityError:
         # username 有 UNIQUE 約束，交給 DB 判斷可避免先查再寫的競合
@@ -131,10 +144,11 @@ def create_user(username: str, name: str, password: str, role: str, manager_id: 
     return get_user(user_id)
 
 
-def update_name(user_id: str, name: str) -> dict:
+def update_name(user_id: str, name: str, actor_id: str | None = None) -> dict:
     get_row(user_id)
     db = get_db()
-    db.execute("UPDATE users SET name = ?, updated_at = ? WHERE id = ?", (name, now_iso(), user_id))
+    sql = "UPDATE users SET name = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+    db.execute(sql, (name, now_iso(), actor_id, user_id))
     db.commit()
     return get_user(user_id)
 
@@ -145,8 +159,8 @@ def set_status(user_id: str, status: bool, actor_id: str) -> dict:
         raise bad_request("不可變更自己的帳號狀態")
     get_row(user_id)
     db = get_db()
-    sql = "UPDATE users SET status = ?, updated_at = ? WHERE id = ?"
-    db.execute(sql, (1 if status else 0, now_iso(), user_id))
+    sql = "UPDATE users SET status = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+    db.execute(sql, (1 if status else 0, now_iso(), actor_id, user_id))
     db.commit()
     return get_user(user_id)
 
@@ -166,7 +180,7 @@ def delete_user(user_id: str, actor_id: str) -> None:
     db.commit()
 
 
-def assign_manager(user_id: str, manager_id: str) -> dict:
+def assign_manager(user_id: str, manager_id: str, actor_id: str | None = None) -> dict:
     """指派會員的所屬管理員；存意地不支援改管理員的上層。"""
     row = get_row(user_id)
     if row["role"] != ROLE_USER:
@@ -174,8 +188,8 @@ def assign_manager(user_id: str, manager_id: str) -> dict:
     assert_valid_manager(manager_id, ROLE_USER)
 
     db = get_db()
-    sql = "UPDATE users SET manager_id = ?, updated_at = ? WHERE id = ?"
-    db.execute(sql, (manager_id, now_iso(), user_id))
+    sql = "UPDATE users SET manager_id = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+    db.execute(sql, (manager_id, now_iso(), actor_id, user_id))
     db.commit()
     return get_user(user_id)
 
@@ -183,3 +197,33 @@ def assign_manager(user_id: str, manager_id: str) -> dict:
 def count_managed_users(manager_id: str) -> int:
     sql = "SELECT COUNT(*) AS total FROM users WHERE manager_id = ?"
     return get_db().execute(sql, (manager_id,)).fetchone()["total"]
+
+
+# 組織架構樹一次撈完、不分頁；管理員/會員規模不大，這裡不需要 MAX_PAGE_SIZE 的分頁上限
+TREE_FETCH_LIMIT = 1000
+
+
+def _leaf_node(user: dict) -> dict:
+    return {"user": user, "children": []}
+
+
+def _managed_users(manager_id: str) -> list[dict]:
+    return list_users([ROLE_USER], 1, TREE_FETCH_LIMIT, "", manager_id)["items"]
+
+
+def get_org_tree(actor: dict) -> dict:
+    """依身份組出管理員/會員的階層樹；USER 沒有下屬，回傳沒有子節點的樹。"""
+    role = actor["role"]["code"]
+
+    if role == ROLE_SUPER_ADMIN:
+        admins = list_users([ROLE_ADMIN], 1, TREE_FETCH_LIMIT, "")["items"]
+        children = [
+            {"user": admin, "children": [_leaf_node(user) for user in _managed_users(admin["id"])]}
+            for admin in admins
+        ]
+    elif role == ROLE_ADMIN:
+        children = [_leaf_node(user) for user in _managed_users(actor["id"])]
+    else:
+        children = []
+
+    return {"user": actor, "children": children}

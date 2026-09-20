@@ -10,3 +10,4 @@ htmlcov/
 .vscode/
 .idea/
 ~$*.docx
+.DS_Store

@@ -25,6 +25,8 @@ def row_to_user(row: sqlite3.Row | None) -> dict[str, Any] | None:
         "manager_id": row["manager_id"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+        "created_by": row["created_by"],
+        "updated_by": row["updated_by"],
     }
 
 

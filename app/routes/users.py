@@ -70,6 +70,7 @@ def create_user():
         required_password(body),
         ROLE_USER,
         manager_id,
+        actor["id"],
     )
     return success(user)
 
@@ -82,7 +83,7 @@ def update_user():
     target = user_service.get_user(required_id(body))
     permissions.assert_can_modify_user(actor, target)
     # 只取 name；body 裡的 role / status / manager_id 一律忽略，避免提權
-    return success(user_service.update_name(target["id"], required_name(body)))
+    return success(user_service.update_name(target["id"], required_name(body), actor["id"]))
 
 
 @bp.post("/status")
@@ -107,6 +108,7 @@ def delete_user():
 @bp.post("/assign-manager")
 @role_required(ROLE_SUPER_ADMIN)
 def assign_manager():
+    actor = auth_service.current_user()
     body = json_body()
-    user_service.assign_manager(required_id(body), required_id(body, "manager_id"))
+    user_service.assign_manager(required_id(body), required_id(body, "manager_id"), actor["id"])
     return success()

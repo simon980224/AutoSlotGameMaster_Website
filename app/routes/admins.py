@@ -59,6 +59,7 @@ def create_admin():
         required_password(body),
         ROLE_ADMIN,
         actor["id"],  # 管理員的所屬上層固定為建立他的超級管理員
+        actor["id"],
     )
     return success(admin)
 
@@ -66,9 +67,10 @@ def create_admin():
 @bp.post("/update")
 @role_required(ROLE_SUPER_ADMIN)
 def update_admin():
+    actor = auth_service.current_user()
     body = json_body()
     admin = _get_admin(required_id(body))
-    return success(user_service.update_name(admin["id"], required_name(body)))
+    return success(user_service.update_name(admin["id"], required_name(body), actor["id"]))
 
 
 @bp.post("/status")

@@ -83,6 +83,6 @@ def change_password(user_id: str, old_password: str, new_password: str) -> None:
         raise bad_request("舊密碼不正確")
 
     db = get_db()
-    sql = "UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?"
-    db.execute(sql, (hash_password(new_password), now_iso(), user_id))
+    sql = "UPDATE users SET password_hash = ?, updated_at = ?, updated_by = ? WHERE id = ?"
+    db.execute(sql, (hash_password(new_password), now_iso(), user_id, user_id))
     db.commit()

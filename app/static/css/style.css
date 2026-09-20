@@ -2,10 +2,14 @@
    新增樣式前請先確認 Bootstrap 是否已有對應的 class。 */
 
 /* display: flex/grid 會蓋掉 [hidden] 的預設 display: none，必須強制覆寫 */
-[hidden] { display: none !important; }
+[hidden] {
+  display: none !important;
+}
 
 /* 內容區寬度；表格頁面不要拉得太寬以免難讀 */
-.app-container { max-width: 960px; }
+.app-container {
+  max-width: 960px;
+}
 
 /* 必填欄位的紅色米字號；在 label 加上 class="required" 即可 */
 .form-label.required::after {
@@ -27,4 +31,83 @@
   font-weight: 600;
 }
 
-.login-card { max-width: 380px; }
+.login-card {
+  max-width: 380px;
+}
+
+/* 首頁組織架構樹（純 CSS 橫向 org chart，經典的 ul/li 連接線寫法） */
+.org-chart,
+.org-chart ul {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-chart {
+  justify-content: center;
+  min-width: max-content;
+}
+
+.org-chart ul {
+  padding-top: 24px;
+}
+
+.org-chart li {
+  position: relative;
+  padding: 24px 12px 0;
+  text-align: center;
+}
+
+/* 節點與上層之間的連接線 */
+.org-chart li::before,
+.org-chart li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 50%;
+  width: 50%;
+  height: 24px;
+  border-top: 2px solid var(--bs-border-color);
+}
+
+.org-chart li::after {
+  right: auto;
+  left: 50%;
+  border-left: 2px solid var(--bs-border-color);
+}
+
+.org-chart li:only-child::before,
+.org-chart li:only-child::after {
+  display: none;
+}
+
+.org-chart li:only-child {
+  padding-top: 0;
+}
+
+.org-chart li:first-child::before,
+.org-chart li:last-child::after {
+  border: 0 none;
+}
+
+.org-chart li:last-child::before {
+  border-right: 2px solid var(--bs-border-color);
+  border-radius: 0 6px 0 0;
+}
+
+.org-chart li:first-child::after {
+  border-radius: 6px 0 0 0;
+}
+
+.org-chart .org-node {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 120px;
+  padding: 8px 14px;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 8px;
+  background: #fff;
+}

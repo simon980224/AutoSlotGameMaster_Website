@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS users (
     status        INTEGER NOT NULL DEFAULT 1,
     manager_id    TEXT    NULL REFERENCES users(id),
     created_at    TEXT    NOT NULL,
-    updated_at    TEXT    NOT NULL
+    updated_at    TEXT    NOT NULL,
+    created_by    TEXT    NULL REFERENCES users(id),
+    updated_by    TEXT    NULL REFERENCES users(id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_manager_id ON users(manager_id);

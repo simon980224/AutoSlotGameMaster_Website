@@ -18,7 +18,7 @@ pip install -r requirements.txt
 
 Copy-Item .env.example .env     # 編輯 .env
 python scripts\init_db.py       # 建表並建立初始 SUPER_ADMIN
-python run.py                   # http://127.0.0.1:5000
+python run.py                   # http://127.0.0.1:5001
 ```
 
 `init_db.py` 會建立一個超級管理員（預設帳號 `superadmin`）。若 `.env` 的
