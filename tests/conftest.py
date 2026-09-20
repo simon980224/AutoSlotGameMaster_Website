@@ -22,7 +22,7 @@ PASSWORD = "Password123!"
 @pytest.fixture
 def app(tmp_path):
     class _TestConfig(TestConfig):
-        DATABASE = str(tmp_path / "test.sqlite3")
+        DATABASE = str(tmp_path / "test.db")
 
     application = create_app(_TestConfig)
     with application.app_context():

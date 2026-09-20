@@ -18,7 +18,7 @@ DEV_SECRET_KEY = "dev-only-change-me"
 
 
 def _default_database_path() -> str:
-    return str(BASE_DIR / "instance" / "app.sqlite3")
+    return str(BASE_DIR / "instance" / "app.db")
 
 
 class Config:

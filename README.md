@@ -2,7 +2,7 @@
 
 **AutoSlotGameMaster_Website** — Flask + SQLite + Bootstrap 5 的會員／管理員管理系統（無 JS 框架）。
 
-完整規格見 [docs/技術文件_v3.0.md](docs/技術文件_v3.0.md)。
+完整規格見 [docs/技術文件\_v3.0.md](docs/技術文件_v3.0.md)。
 
 ## 環境需求
 
@@ -47,7 +47,7 @@ python run.py                   # http://127.0.0.1:5000
    waitress-serve --host=127.0.0.1 --port=8000 run:app
    ```
 
-3. 前面架反向代理（IIS / nginx）處理 HTTPS，並定期備份 `instance/app.sqlite3`。
+3. 前面架反向代理（IIS / nginx）處理 HTTPS，並定期備份 `instance/app.db`。
 
 ## 測試
 
@@ -57,16 +57,16 @@ pytest
 
 ## 目錄說明
 
-| 路徑 | 用途 |
-| --- | --- |
-| `app/routes/` | 頁面路由與 `/api/*` 端點（僅 GET / POST） |
-| `app/services/` | 商業邏輯與資料存取 |
-| `app/auth/` | 登入裝飾器與 Role + Scope 權限判斷 |
-| `app/errors/` | `ApiError` 與統一回應格式 |
-| `app/validation.py` | Request 欄位解析與驗證 |
-| `app/templates/users/` | 母頁籤「用戶管理」，底下分 `admins/`、`members/`、`partials/` |
-| `app/static/js/list-view.js` | 列表頁共用的查詢／分頁／表格元件 |
-| `scripts/init_db.py` | 資料庫初始化與初始管理員 |
+| 路徑                         | 用途                                                          |
+| ---------------------------- | ------------------------------------------------------------- |
+| `app/routes/`                | 頁面路由與 `/api/*` 端點（僅 GET / POST）                     |
+| `app/services/`              | 商業邏輯與資料存取                                            |
+| `app/auth/`                  | 登入裝飾器與 Role + Scope 權限判斷                            |
+| `app/errors/`                | `ApiError` 與統一回應格式                                     |
+| `app/validation.py`          | Request 欄位解析與驗證                                        |
+| `app/templates/users/`       | 母頁籤「用戶管理」，底下分 `admins/`、`members/`、`partials/` |
+| `app/static/js/list-view.js` | 列表頁共用的查詢／分頁／表格元件                              |
+| `scripts/init_db.py`         | 資料庫初始化與初始管理員                                      |
 
 ## 約定
 
